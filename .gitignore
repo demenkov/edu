@@ -1,1 +1,8 @@
 .DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+*.duckdb
+*.duckdb.wal
+3_semester/nir/prototype/
+3_semester/nir/12-25РПмз_Деменков_НИР/
