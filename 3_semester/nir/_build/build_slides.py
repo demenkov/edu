@@ -268,12 +268,13 @@ facts = [f"Python {N.env['python'][:3]} + DuckDB {N.env['duckdb'][:3]}",
          "Baseline: DELETE + INSERT, max(id)",
          "100 транз./с, ≈ 720 тыс. строк",
          f"4 серии, {N.N_RUNS} прогонов",
+         f"+ {N.N5} прогонов на BigQuery",
          "5 seed: среднее, СКО, 95 % ДИ"]
 bullets(s, 8.75, 1.9, 4.1, 4.6, facts, size=MIN, color=NAVY)
 
 # 7 — результаты: сравнение
 s = new_slide(6)
-header(s, 7, f"Ноль дефектов ценой +{N.f(N.OVER_M, 0)}–{N.f(N.OVER_MAX, 0)} % к издержкам")
+header(s, 7, "Ноль дефектов в DuckDB и в BigQuery")
 stats = [(f"{N.f(N.GAP)} мс", "окно у DELETE + INSERT", RED),
          (f"{N.f(N.MISS)}", "строк потеряно max(id) за 2 ч", AMBER),
          ("0", "дефектов у метода", GREEN)]
@@ -282,7 +283,7 @@ for i, (big, lab, c) in enumerate(stats):
     box(s, 0.7, y, 5.0, 1.3, CARD, MSO_SHAPE.ROUNDED_RECTANGLE)
     text(s, 0.95, y, 1.9, 1.3, big, size=36, font=HEAD, bold=True, color=c, anchor=MSO_ANCHOR.MIDDLE)
     text(s, 2.9, y, 2.7, 1.3, lab, size=MIN, color=NAVY, anchor=MSO_ANCHOR.MIDDLE)
-text(s, 6.1, 1.7, 6.5, 0.5, "Длительность цикла, мс (n = 5)", size=MIN, color=NAVY, bold=True)
+text(s, 6.1, 1.7, 6.5, 0.5, "Длительность цикла в DuckDB, мс (n = 5)", size=MIN, color=NAVY, bold=True)
 cd = CategoryChartData()
 cd.categories = ["DEL+INS", "max(id)", "Замена", "MERGE"]
 cd.add_series("Длительность цикла, мс", [round(N.e1.loc[k, "cycle_ms_mean_mean"]) for k in ["delete_insert", "max_id", "proposed_replace", "proposed_merge"]])
@@ -302,7 +303,7 @@ for idx, c in enumerate([RED, AMBER, TEAL, GREEN]):
 ch.value_axis.has_major_gridlines = True
 ch.value_axis.major_gridlines.format.line.color.rgb = rgb("E3E8EE")
 ch.value_axis.format.line.fill.background()
-band(s, 6.15, [(("Гипотеза подтверждена: ", {"bold": True, "color": TEAL}), (f"надбавка {N.f(N.OVER_M)}–{N.f(N.OVER_MAX)} % < 25 %", {}))], h=0.65, size=MIN)
+band(s, 6.15, [(("BigQuery: ", {"bold": True, "color": TEAL}), (f"окно DEL+INS {N.f(N.B_GAP_S, 1)} с, у метода 0; цикл +{N.f(N.B_OVER_M)}–{N.f(N.B_OVER_R)} %", {}))], h=0.65, size=MIN)
 
 # 8 — результаты: окно W и период цикла
 s = new_slide(7)
@@ -321,10 +322,10 @@ s = new_slide(8)
 dark_bg(s)
 text(s, 0.7, 0.6, 9, 0.9, "Выводы и связь с ВКР", size=34, font=HEAD, bold=True, color="FFFFFF")
 items = ["Метод устраняет окно и пропуски строк",
-         f"Издержки +{N.f(N.OVER_M)}–{N.f(N.OVER_MAX)} % к DELETE + INSERT",
-         "Правило настройки окна: W ≥ Δ + dmax",
+         f"Издержки: +{N.f(N.OVER_M)}–{N.f(N.OVER_MAX)} % DuckDB, +{N.f(N.B_OVER_M)}–{N.f(N.B_OVER_R)} % BigQuery",
+         "Правило окна W ≥ Δ + dmax; режим MERGE",
          f"5-минутный цикл: данные свежее в {N.f(N.LAT60 / N.LAT5, 0)} раз",
-         "ВКР: апробация на BigQuery, адаптивное W"]
+         "ВКР: промышленные объёмы, адаптивное W"]
 bullets(s, 0.7, 1.9, 9.0, 4.5, items, size=24, color="FFFFFF")
 
 # 10 — заключительный

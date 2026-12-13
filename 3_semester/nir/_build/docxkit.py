@@ -56,8 +56,14 @@ class Builder:
         pPr.append(j)
 
     @staticmethod
-    def _runs(par, text, size=14, italic=False, bold=False, font="Times New Roman"):
-        # **жирный**, _курсив_ — простая разметка
+    def _runs(par, text, size=14, italic=False, bold=False, font="Times New Roman", markup=True):
+        # **жирный**, __курсив__ — простая разметка; для кода (markup=False) текст идёт как есть
+        if not markup:
+            r = par.add_run(text)
+            r.font.name = font
+            r._r.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), font)
+            r.font.size = Pt(size)
+            return
         if TEXT_FILTER and font != "Courier New":
             text = TEXT_FILTER(text)
         text = text.replace(" %", "\u00a0%").replace(" мс", "\u00a0мс")
@@ -143,7 +149,7 @@ class Builder:
         for line in text.rstrip("\n").split("\n"):
             p = self._p()
             self._fmt(p, line=240, jc="left")
-            self._runs(p, line if line else " ", size=size, font="Courier New")
+            self._runs(p, line if line else " ", size=size, font="Courier New", markup=False)
 
     def page_break(self):
         p = self._p()

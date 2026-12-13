@@ -61,3 +61,16 @@ def f(x, d=0):
 OVER_MAX = max([OVER_R]
                + [(e3v(r, "proposed_replace", "cycle_ms_mean") / e3v(r, "delete_insert", "cycle_ms_mean") - 1) * 100 for r in (25, 100, 400)]
                + [(e4v(c, "proposed_replace", "proc_s_per_h") / e4v(c, "delete_insert", "proc_s_per_h") - 1) * 100 for c in (300, 900, 1800, 3600)])
+
+
+# контрольная серия E5 на BigQuery
+e5 = pd.read_csv(os.path.join(RES, "e5_summary.csv")).set_index("strategy")
+_e5raw = pd.read_csv(os.path.join(RES, "e5_raw.csv"))
+N5 = len(_e5raw)
+B_GAP_S = e5.loc["delete_insert", "gap_ms_mean_mean"] / 1000
+B_INC = e5.loc["delete_insert", "incomplete_reads_mean"] / e5.loc["delete_insert", "reads_mean"] * 100
+B_OVER_R = (e5.loc["proposed_replace", "cycle_ms_mean_mean"] / e5.loc["delete_insert", "cycle_ms_mean_mean"] - 1) * 100
+B_OVER_M = (e5.loc["proposed_merge", "cycle_ms_mean_mean"] / e5.loc["delete_insert", "cycle_ms_mean_mean"] - 1) * 100
+B_CYCLE_M_S = e5.loc["proposed_merge", "cycle_ms_mean_mean"] / 1000
+_gb = _e5raw.groupby("strategy")["gb_billed"].mean()
+B_MERGE_GB = (1 - _gb["proposed_merge"] / _gb["proposed_replace"]) * 100
