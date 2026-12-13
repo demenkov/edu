@@ -272,3 +272,84 @@ def set_par_text(par, text):
 
 def deep(el):
     return copy.deepcopy(el)
+
+
+def embed_docx(builder, path):
+    """Вставить содержимое другого .docx текстом (абзацы и таблицы) в конец документа builder.
+    Автонумерация списков заменяется явными номерами: в отчёте нет определений нумерации источника."""
+    import docx as _docx
+    src = _docx.Document(path)
+    nums, absl = {}, {}
+    if src.part._element is not None:
+        try:
+            npart = src.part.numbering_part.element
+        except Exception:
+            npart = None
+        if npart is not None:
+            for a in npart.findall(qn("w:abstractNum")):
+                lv = {l.get(qn("w:ilvl")): l for l in a.findall(qn("w:lvl"))}
+                absl[a.get(qn("w:abstractNumId"))] = lv
+            for n in npart.findall(qn("w:num")):
+                ov = {}
+                for o in n.findall(qn("w:lvlOverride")):
+                    so = o.find(qn("w:startOverride"))
+                    if so is not None:
+                        ov[o.get(qn("w:ilvl"))] = int(so.get(qn("w:val")))
+                nums[n.get(qn("w:numId"))] = (n.find(qn("w:abstractNumId")).get(qn("w:val")), ov)
+    counters, restarted = {}, set()
+
+    def relabel(p):
+        ppr = p.find(qn("w:pPr"))
+        npr = ppr.find(qn("w:numPr")) if ppr is not None else None
+        if npr is None:
+            return
+        nid = npr.find(qn("w:numId")).get(qn("w:val"))
+        il = npr.find(qn("w:ilvl"))
+        ilvl = il.get(qn("w:val")) if il is not None else "0"
+        ppr.remove(npr)
+        if nid == "0" or nid not in nums:
+            return
+        aid, ov = nums[nid]
+        lvl = absl.get(aid, {}).get(ilvl)
+        if lvl is None:
+            return
+        key = (aid, ilvl)
+        if ilvl in ov and (nid, ilvl) not in restarted:
+            counters[key] = ov[ilvl] - 1
+            restarted.add((nid, ilvl))
+        st = lvl.find(qn("w:start"))
+        counters[key] = counters.get(key, (int(st.get(qn("w:val"))) - 1) if st is not None else 0) + 1
+        fmt = lvl.find(qn("w:numFmt")).get(qn("w:val"))
+        txt = lvl.find(qn("w:lvlText")).get(qn("w:val"))
+        label = txt.replace("%1", str(counters[key])) if fmt != "bullet" else txt
+        if ppr.find(qn("w:ind")) is None:
+            li = lvl.find(qn("w:pPr") + "/" + qn("w:ind"))
+            if li is not None:
+                after = {qn("w:" + x) for x in ("contextualSpacing", "mirrorIndents", "suppressOverlap", "jc", "textDirection",
+                                                "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange")}
+                nxt = next((c for c in ppr if c.tag in after), None)
+                (nxt.addprevious if nxt is not None else ppr.append)(copy.deepcopy(li))
+        first_r = p.find(qn("w:r"))
+        r = OxmlElement("w:r")
+        if first_r is not None and first_r.find(qn("w:rPr")) is not None:
+            r.append(copy.deepcopy(first_r.find(qn("w:rPr"))))
+        t = OxmlElement("w:t")
+        t.set(qn("xml:space"), "preserve")
+        t.text = label + " "
+        r.append(t)
+        anchor = ppr if ppr is not None else None
+        if anchor is not None:
+            anchor.addnext(r)
+        else:
+            p.insert(0, r)
+
+    for el in list(src.element.body):
+        if el.tag == qn("w:sectPr"):
+            continue
+        el = copy.deepcopy(el)
+        for s in el.iter(qn("w:sectPr")):
+            s.getparent().remove(s)
+        ps = [el] if el.tag == qn("w:p") else list(el.iter(qn("w:p")))
+        for p in ps:
+            relabel(p)
+        builder.sectPr.addprevious(el)
